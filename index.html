@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Home Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- サイドバーナビゲーション -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span class="material-icons-round sidebar-logo-icon">home</span>
+        <span class="sidebar-title">Smart Home</span>
+      </div>
+
+      <ul class="nav-list">
+        <li class="nav-item">
+          <a href="#/" class="nav-link" data-route="/">
+            <span class="material-icons-round">dashboard</span>
+            <span>ダッシュボード</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#/lights" class="nav-link" data-route="/lights">
+            <span class="material-icons-round">lightbulb</span>
+            <span>照明</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#/climate" class="nav-link" data-route="/climate">
+            <span class="material-icons-round">thermostat</span>
+            <span>空調・温度</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#/sensors" class="nav-link" data-route="/sensors">
+            <span class="material-icons-round">sensors</span>
+            <span>センサー</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="connection-status" id="connectionStatus">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-label" id="statusLabel">接続中...</span>
+        </div>
+        <button class="settings-btn" id="settingsBtn" title="設定">
+          <span class="material-icons-round">settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- モバイル用トップバー -->
+    <header class="topbar" id="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="メニュー">
+        <span class="material-icons-round">menu</span>
+      </button>
+      <div class="topbar-title">
+        <span class="material-icons-round">home</span>
+        <span id="topbarTitle">Smart Home</span>
+      </div>
+      <div class="topbar-right">
+        <div class="connection-status-mobile" id="connectionStatusMobile">
+          <span class="status-dot" id="statusDotMobile"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- モバイル用オーバーレイ -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- メインコンテンツエリア -->
+    <main class="main-content" id="mainContent">
+      <!-- ローディング表示 -->
+      <div class="loading-screen" id="loadingScreen">
+        <div class="loading-spinner"></div>
+        <p>Home Assistant に接続中...</p>
+      </div>
+
+      <!-- ビュー描画エリア -->
+      <div id="viewContainer" class="view-container" style="display:none;"></div>
+
+      <!-- エラー表示 -->
+      <div class="error-screen" id="errorScreen" style="display:none;">
+        <span class="material-icons-round error-icon">error_outline</span>
+        <h2>接続エラー</h2>
+        <p id="errorMessage">Home Assistant に接続できませんでした。</p>
+        <p class="error-hint">js/config.js の <code>HA_BASE_URL</code> と <code>HA_TOKEN</code> を確認してください。</p>
+        <button class="btn btn-primary" id="retryBtn">
+          <span class="material-icons-round">refresh</span>
+          再接続
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- 設定モーダル -->
+  <div class="modal-overlay" id="settingsModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">
+          <span class="material-icons-round">settings</span>
+          接続設定
+        </h2>
+        <button class="modal-close" id="settingsClose" aria-label="閉じる">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="inputBaseUrl">Home Assistant ベースURL</label>
+          <input type="url" id="inputBaseUrl" class="form-control" placeholder="http://homeassistant.local:8123" />
+          <small>例: http://192.168.1.100:8123</small>
+        </div>
+        <div class="form-group">
+          <label for="inputToken">長期アクセストークン</label>
+          <input type="password" id="inputToken" class="form-control" placeholder="HA のプロフィール画面で発行したトークン" />
+          <small>Home Assistant → プロフィール → 長期アクセストークンで発行できます。</small>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" id="settingsCancelBtn">キャンセル</button>
+          <button class="btn btn-primary" id="settingsSaveBtn">
+            <span class="material-icons-round">save</span>
+            保存して再接続
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- スクリプト読み込み（依存順） -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/views/lights.js"></script>
+  <script src="js/views/climate.js"></script>
+  <script src="js/views/sensors.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/router.js"></script>
+
+  <script>
+    // ===== アプリケーション初期化 =====
+    (function () {
+      'use strict';
+
+      const loadingScreen      = document.getElementById('loadingScreen');
+      const viewContainer      = document.getElementById('viewContainer');
+      const errorScreen        = document.getElementById('errorScreen');
+      const errorMessage       = document.getElementById('errorMessage');
+      const statusDot          = document.getElementById('statusDot');
+      const statusDotMobile    = document.getElementById('statusDotMobile');
+      const statusLabel        = document.getElementById('statusLabel');
+      const retryBtn           = document.getElementById('retryBtn');
+      const settingsBtn        = document.getElementById('settingsBtn');
+      const settingsModal      = document.getElementById('settingsModal');
+      const settingsClose      = document.getElementById('settingsClose');
+      const settingsCancelBtn  = document.getElementById('settingsCancelBtn');
+      const settingsSaveBtn    = document.getElementById('settingsSaveBtn');
+      const inputBaseUrl       = document.getElementById('inputBaseUrl');
+      const inputToken         = document.getElementById('inputToken');
+      const menuBtn            = document.getElementById('menuBtn');
+      const sidebar            = document.getElementById('sidebar');
+      const sidebarOverlay     = document.getElementById('sidebarOverlay');
+      const toastContainer     = document.getElementById('toastContainer');
+      const topbarTitle        = document.getElementById('topbarTitle');
+
+      // --- 接続ステータス表示 ---
+      function setStatus(state) {
+        const dots   = [statusDot, statusDotMobile];
+        const states = ['connecting', 'connected', 'error'];
+        dots.forEach(d => {
+          states.forEach(s => d.classList.remove(s));
+          d.classList.add(state);
+        });
+        const labels = { connecting: '接続中...', connected: '接続済み', error: '未接続' };
+        statusLabel.textContent = labels[state] || '不明';
+      }
+
+      // --- トースト通知 ---
+      window.showToast = function (message, type = 'info', duration = 3500) {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        const icons = { info: 'info', success: 'check_circle', warning: 'warning', error: 'error' };
+        toast.innerHTML = `
+          <span class="material-icons-round toast-icon">${icons[type] || 'info'}</span>
+          <span class="toast-message">${message}</span>
+          <button class="toast-close" aria-label="閉じる"><span class="material-icons-round">close</span></button>
+        `;
+        toastContainer.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        const remove = () => {
+          toast.classList.remove('show');
+          toast.addEventListener('transitionend', () => toast.remove(), { once: true });
+        };
+        toast.querySelector('.toast-close').addEventListener('click', remove);
+        setTimeout(remove, duration);
+      };
+
+      // --- ローディング / エラー / ビュー切替 ---
+      function showLoading() {
+        loadingScreen.style.display = 'flex';
+        viewContainer.style.display = 'none';
+        errorScreen.style.display   = 'none';
+      }
+      function showView() {
+        loadingScreen.style.display = 'none';
+        viewContainer.style.display = 'block';
+        errorScreen.style.display   = 'none';
+      }
+      function showError(msg) {
+        loadingScreen.style.display = 'none';
+        viewContainer.style.display = 'none';
+        errorScreen.style.display   = 'flex';
+        errorMessage.textContent    = msg || 'Home Assistant に接続できませんでした。';
+      }
+
+      // --- HA 接続初期化 ---
+      async function initConnection() {
+        showLoading();
+        setStatus('connecting');
+        try {
+          await HAApi.init();
+          setStatus('connected');
+          showView();
+          Router.init(viewContainer);
+        } catch (err) {
+          console.error('[SmartHome] 接続失敗:', err);
+          setStatus('error');
+          showError(err.message || '接続エラーが発生しました。');
+        }
+      }
+
+      // --- 再接続ボタン ---
+      retryBtn.addEventListener('click', initConnection);
+
+      // --- 設定モーダル ---
+      function openSettings() {
+        inputBaseUrl.value  = HAConfig.HA_BASE_URL  || '';
+        inputToken.value    = HAConfig.HA_TOKEN      || '';
+        settingsModal.style.display = 'flex';
+        inputBaseUrl.focus();
+      }
+      function closeSettings() {
+        settingsModal.style.display = 'none';
+      }
+      settingsBtn.addEventListener('click', openSettings);
+      settingsClose.addEventListener('click', closeSettings);
+      settingsCancelBtn.addEventListener('click', closeSettings);
+      settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
+
+      settingsSaveBtn.addEventListener('click', () => {
+        const url   = inputBaseUrl.value.trim().replace(/\/$/, '');
+        const token = inputToken.value.trim();
+        if (!url) { showToast('ベースURLを入力してください。', 'warning'); return; }
+        if (!token) { showToast('アクセストークンを入力してください。', 'warning'); return; }
+        HAConfig.HA_BASE_URL = url;
+        HAConfig.HA_TOKEN    = token;
+        try {
+          localStorage.setItem('ha_base_url', url);
+          localStorage.setItem('ha_token', token);
+        } catch (_) { /* プライベートブラウジング等では無視 */ }
+        closeSettings();
+        showToast('設定を保存しました。再接続します...', 'success');
+        setTimeout(initConnection, 600);
+      });
+
+      // ローカルストレージから設定を復元
+      try {
+        const savedUrl   = localStorage.getItem('ha_base_url');
+        const savedToken = localStorage.getItem('ha_token');
+        if (savedUrl)   HAConfig.HA_BASE_URL = savedUrl;
+        if (savedToken) HAConfig.HA_TOKEN    = savedToken;
+      } catch (_) { /* 無視 */ }
+
+      // --- モバイルサイドバー開閉 ---
+      function openSidebar() {
+        sidebar.classList.add('open');
+        sidebarOverlay.classList.add('show');
+        document.body.style.overflow = 'hidden';
+      }
+      function closeSidebar() {
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('show');
+        document.body.style.overflow = '';
+      }
+      menuBtn.addEventListener('click', openSidebar);
+      sidebarOverlay.addEventListener('click', closeSidebar);
+
+      // --- ナビリンクのアクティブ状態管理 ---
+      function updateNavActive(hash) {
+        const route = hash.replace(/^#/, '') || '/';
+        document.querySelectorAll('.nav-link').forEach(link => {
+          const lr = link.dataset.route;
+          link.classList.toggle('active', lr === route);
+        });
+        // トップバータイトル更新
+        const titles = { '/': 'ダッシュボード', '/lights': '照明', '/climate': '空調・温度', '/sensors': 'センサー' };
+        topbarTitle.textContent = titles[route] || 'Smart Home';
+      }
+      window.addEventListener('hashchange', () => {
+        updateNavActive(location.hash);
+        closeSidebar();
+      });
+      updateNavActive(location.hash);
+
+      // --- キーボードアクセシビリティ（Escでモーダル/サイドバー閉じる）---
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeSettings();
+          closeSidebar();
+        }
+      });
+
+      // --- アプリ起動 ---
+      initConnection();
+    })();
+  </script>
+</body>
+</html>
